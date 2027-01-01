@@ -1,0 +1,17 @@
+# build outputs
+*.o
+*.a
+*.so
+*.exe
+*.dll
+**/bin/*
+**/obj/*
+!**/bin/.gitkeep
+!**/obj/.gitkeep
+/Socket/unix/factor_client
+/Socket/unix/factor_server
+/Socket/wrap/factor_client
+/Socket/wrap/factor_server
+/String/test
+/btree/test
+/utils/Config/main
