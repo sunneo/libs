@@ -6,7 +6,7 @@ bindir := bin
 objds := $(objdir)/hashmapd.o
 objs := $(objdir)/hashmap.o 
 linkopt := 
-opt := -O3
+opt := -O3 -fPIC
 inc := -I"include" -I"lib/BinTree/include"
 flags := $(linkopt) $(opt) $(inc)
 
@@ -34,7 +34,7 @@ clean:
 
 $(bindir)/test_d: $(solibd) test/test.c
 	$$(export LD_LIBRARY_PATH=$$LD_LIBRARY_PATH:./:bin/)
-	$(gccd) -DDEBUG -o $(bindir)/test_d test/test.c  $(flags) -L./ -Lbin -lhashmapd
+	$(gccd) -DDEBUG -o $(bindir)/test_d test/test.c  $(flags) -L./ -Lbin -lhashmapd -lbstd -lstackd -Wl,--disable-new-dtags -Wl,-rpath,'$$ORIGIN'
 
 
 $(bindir)/test: $(solibd) test/test.c

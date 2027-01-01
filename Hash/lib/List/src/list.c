@@ -45,14 +45,11 @@ list_empty(const List* list){
 void  ListCall
 list_clear(List* list){
    ListNode* next,*iter;
-   if(list->size == 0) return;
-   iter = list->front;
-   next = iter->next;
-   while(next!=0){
+   for(iter = list->front; iter != 0 && list->size; iter = next){
+      next = iter->next;
       if(list->elesize) free(iter->data);
       free(iter);
-      iter = next;
-      next = next->next;
+      --list->size;
    }
    list->size = 0;
    list->front = list->back = 0;
@@ -110,6 +107,7 @@ list_pop_helper(List* list,int isBack,ListNode* topop){
    else{
       list->front = n;
    }
+   if(n == 0) list->front = list->back = 0;
    --list->size;
 }
 

@@ -8,20 +8,12 @@ __inline static void VECTORCall vector_resize_handler ( Vector* a );
 __inline static int VECTORCall vector_objSize ( const Vector* a );
 __inline static void* VECTORCall vector_pos_at ( const Vector* a, int idx );
 __inline static void* VECTORCall vector_real_pos ( const Vector* a, int idx );
-__inline static void* VECTORCall vector_virtual_addr ( const Vector* a, int idx );
 
 __inline static void* VECTORCall
 vector_real_pos ( const Vector* a, int idx )
 {
    return ( char* ) a->a + ( idx * vector_objSize ( a ) );
 }
-
-__inline static void* VECTORCall
-vector_virtual_addr ( const Vector* a, int idx )
-{
-   return ( char* ) a->a + a->front + ( idx * vector_objSize ( a ) );
-}
-
 
 __inline static void VECTORCall
 vector_write_pointer_at_realpos ( Vector* a, int idx, const void* data )
@@ -105,13 +97,13 @@ vector_size ( const Vector* a )
 void*  VECTORCall
 vector_front ( const Vector* a )
 {
-   return vector_at ( a, a->front );
+   return vector_at ( a, 0 );
 }
 
 void* VECTORCall
 vector_back ( const Vector* a )
 {
-   return vector_at ( a, a->back - 1 ? a->back - 1 : a->back );
+   return vector_at ( a, vector_size ( a ) - 1 );
 }
 
 void VECTORCall
@@ -151,9 +143,9 @@ vector_push_front ( Vector* a, const void* data )
    }
    else
    {
-      ++a->back;
       vector_resize_handler ( a );
-      memmove ( vector_virtual_addr ( a, 1 ), ( ( void** ) a->a ), vector_size ( a ) * vector_objSize ( a ) );
+      memmove ( vector_real_pos ( a, 1 ), vector_real_pos ( a, 0 ), a->back * vector_objSize ( a ) );
+      ++a->back;
       vector_write_pointer_at_realpos ( a, 0, data );
    }
 }
@@ -161,8 +153,7 @@ vector_push_front ( Vector* a, const void* data )
 __inline static int VECTORCall
 vector_idx_out_of_boundary ( const Vector* a, int idx )
 {
-   idx += a->front;
-   return ( idx ) >= a->back || ( idx < 0 );
+   return idx < 0 || idx >= a->back - a->front;
 }
 
 __inline static void VECTORCall
@@ -204,6 +195,16 @@ vector_pos_at ( const Vector* a, int idx )
 
 
 
+/* remove the elements [first,last] (indices from the front), destructors already called */
+static void VECTORCall
+vector_close_gap ( Vector* a, int first, int last )
+{
+   int tail = vector_size ( a ) - last - 1;
+   memmove ( vector_real_pos ( a, a->front + first ), vector_real_pos ( a, a->front + last + 1 ), tail * vector_objSize ( a ) );
+   a->back -= last - first + 1;
+   vector_empty_rewind ( a );
+}
+
 void VECTORCall
 vector_erase ( Vector* a, int idx )
 {
@@ -215,18 +216,14 @@ vector_erase ( Vector* a, int idx )
    else
    {
       vector_delete_at ( a, idx );
-      memmove ( vector_real_pos ( a, a->front + idx ), vector_real_pos ( a, a->front + idx + 1 ), ( a->back - idx ) * vector_objSize ( a ) );
-      vector_pop_back ( a );
+      vector_close_gap ( a, idx, idx );
    }
 }
-
-
 
 void VECTORCall
 vector_erase_range ( Vector* a, int idxBegin, int idxEnd )
 {
    int i;
-   int offset;
    if ( vector_empty ( a ) ) return;
    if ( idxBegin > idxEnd )
    {
@@ -234,43 +231,34 @@ vector_erase_range ( Vector* a, int idxBegin, int idxEnd )
       idxBegin = idxEnd;
       idxEnd = i;
    }
-   idxBegin -= ( idxBegin ) * ( idxBegin < 0 );
-   idxBegin += a->front;
-   idxEnd += a->front;
-   idxEnd -= ( idxEnd > a->back ) * ( idxEnd - a->back );
-   offset = idxEnd - idxBegin;
+   if ( idxBegin < 0 ) idxBegin = 0;
+   if ( idxEnd >= vector_size ( a ) ) idxEnd = vector_size ( a ) - 1;
+   if ( idxBegin > idxEnd ) return;
    for ( i = idxBegin; i <= idxEnd; ++i )
    {
-      vector_delete_at_realpos ( a, i );
+      vector_delete_at ( a, i );
    }
-   if ( idxBegin == a->front )
-   {
-      a->front -= offset;
-      a->front -= ( a->front ) * ( a->front < 0 );
-      idxBegin = 0;
-   }
-   memmove ( vector_real_pos ( a, idxBegin ), vector_real_pos ( a, idxEnd + 1 ) , ( a->back - idxEnd ) *vector_objSize ( a ) );
-   a->back -= ( offset + 1 );
+   vector_close_gap ( a, idxBegin, idxEnd );
 }
 
 void VECTORCall
 vector_insert ( Vector* a, int idx, const void* data )
 {
-   int size;
-   int i;
-   if ( idx == 0 )
+   int size = vector_size ( a );
+   if ( idx <= 0 )
    {
       vector_push_front ( a, data );
    }
+   else if ( idx >= size )
+   {
+      vector_push_back ( a, data );
+   }
    else
    {
-      size = vector_size ( a );
-      idx -= ( idx ) * ( idx < 0 );
-      idx -= ( idx - size ) * ( idx >= size );
-      ++a->back;
       vector_resize_handler ( a );
-      memmove ( vector_virtual_addr ( a, idx + 1 ), vector_virtual_addr ( a, idx ), ( a->back - idx ) * vector_objSize ( a ) );
-      vector_write_pointer_at_realpos ( a, idx, data );
+      memmove ( vector_real_pos ( a, a->front + idx + 1 ), vector_real_pos ( a, a->front + idx ), ( size - idx ) * vector_objSize ( a ) );
+      ++a->back;
+      vector_write_pointer_at ( a, idx, data );
    }
 }
 
@@ -287,98 +275,34 @@ vector_frontidx ( const Vector* a )
 }
 
 
-#define defVecSwap(BuiltInType)                          \
-   static void VECTORCall                                   \
-   vector_swap_##BuiltInType(Vector* a,int idx1, int idx2){ \
-      BuiltInType c;                                        \
-      idx1+=a->front;                                       \
-      idx2+=a->front;                                       \
-      c = ((BuiltInType*)a->a)[ idx1 ];                      \
-      ((BuiltInType*)a->a)[ idx1 ] = ((BuiltInType*)a->a)[ idx2 ];   \
-      ((BuiltInType*)a->a)[ idx2 ] = c;                             \
-   }
-typedef void* ptr;
-typedef unsigned char uchar;
-typedef unsigned short ushort;
-typedef unsigned long ulong;
-defVecSwap ( uchar )
-defVecSwap ( ushort )
-defVecSwap ( ulong )
-defVecSwap ( ptr )
-#define CallVecSwap(TYPE,PTR_VEC,IDX1,IDX2) vector_swap_##TYPE(PTR_VEC,IDX1,IDX2)
-
 __inline static void VECTORCall
 swap_mem ( void* a, void* b, int size )
 {
-   int lsize;
-   int csize;
-   long _lval;
-   char _cval;
-   lsize = size / sizeof ( long );
-   csize = size % sizeof ( long );
-   while ( lsize-- )
+   char* x = ( char* ) a;
+   char* y = ( char* ) b;
+   while ( size-- > 0 )
    {
-      _lval = * ( ( long* ) a );
-      * ( ( long* ) a ) = * ( ( long* ) b );
-      * ( ( long* ) b ) = _lval;
-      a = ( void* ) ( ( char* ) a + sizeof ( long ) );
-      b = ( void* ) ( ( char* ) b + sizeof ( long ) );
+      char t = *x;
+      *x++ = *y;
+      *y++ = t;
    }
-   while ( csize-- )
-   {
-      _cval = * ( ( char* ) a );
-      * ( ( char* ) a ) = * ( ( char* ) b );
-      * ( ( char* ) b ) = _cval;
-      a = ( void* ) ( ( char* ) a + sizeof ( char ) );
-      b = ( void* ) ( ( char* ) b + sizeof ( char ) );
-   }
-}
-
-static void VECTORCall
-vector_swap_default ( Vector* a, int idx1, int idx2 )
-{
-   idx1 += a->front;
-   idx2 += a->front;
-   swap_mem ( vector_pos_at ( a, idx1 ), vector_pos_at ( a, idx2 ), a->elesize );
 }
 
 void VECTORCall
 vector_swap ( Vector* a, int idx1, int idx2 )
 {
-   switch ( a->elesize )
-   {
-      case sizeof ( uchar ) :
-         CallVecSwap ( uchar, a, idx1, idx2 );
-         break;
-      case sizeof ( ushort ) :
-         CallVecSwap ( ushort, a, idx1, idx2 );
-         break;
-      case sizeof ( ulong ) :
-         CallVecSwap ( ulong, a, idx1, idx2 );
-         break;
-      default:
-         if ( a->elesize <= 0 )
-         {
-            CallVecSwap ( ptr, a, idx1, idx2 );
-         }
-         else
-         {
-            vector_swap_default ( a, idx1, idx2 );
-         }
-         break;
-   }
+   if ( !a || vector_idx_out_of_boundary ( a, idx1 ) || vector_idx_out_of_boundary ( a, idx2 ) ) return;
+   swap_mem ( vector_real_pos ( a, a->front + idx1 ), vector_real_pos ( a, a->front + idx2 ), vector_objSize ( a ) );
 }
 
 void VECTORCall
 vector_swap_s ( Vector* a, int idx1, int idx2 )
 {
-   if ( !a ) return;
-   idx1 += a->front;
-   idx2 += a->front;
+   if ( !a || vector_empty ( a ) ) return;
    if ( idx1 < 0 ) idx1 = 0;
    if ( idx2 < 0 ) idx2 = 0;
-   if ( idx1 >= a->back )  idx1 = a->back - 1;
-   if ( idx2 >= a->back )  idx2 = a->back - 1;
+   if ( idx1 >= vector_size ( a ) ) idx1 = vector_size ( a ) - 1;
+   if ( idx2 >= vector_size ( a ) ) idx2 = vector_size ( a ) - 1;
    vector_swap ( a, idx1, idx2 );
 }
 

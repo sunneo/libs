@@ -161,11 +161,9 @@ void hashtbl_put(struct Hashtable* tbl,const void* key,const void* value){
    hash = tbl->hashfnc(key);
    idx = hash % get_hash_entry_size();
    exists = __hashtbl_get_internel(&nodeIdx,tbl,key,idx);
-   if(exists != 0){
-	  if(tbl->keyEQL(exists->key,key)){
-		 debugLeave
-		 return;
-	  }
+   if(exists != 0){ /* the key is already there */
+	  debugLeave
+	  return;
    }
    if(tbl->entry[ idx ] == 0){
 	  tbl->entry[ idx ] = hashnode_new(key,value);
@@ -250,11 +248,9 @@ void* hashtbl_remove(struct Hashtable* tbl,const void* key){
 		 }
 	  }
       value = node->value[ 0 ];
-      free(node->key[0]);
       free(node);
    }
    else{
-          free(node->key[ nodeIdx ]);
           node->key[nodeIdx] = NULL;
 	  value = node->value[ nodeIdx ];
 	  __hashnode_swap_idx(node,nodeIdx,node->size-1);
@@ -286,9 +282,6 @@ static void hashtbl_clear_list(struct Hashtable* tbl,int idx){
 	  n = n->next;
 	  free(del);
    }
-   if(n == 0){
-	  return;
-   }
    tbl->entry[ idx ] = 0;
 }
 
@@ -314,6 +307,7 @@ void hashtbl_delete(struct Hashtable* tbl){
 	  return ;
    }
    hashtbl_clear(tbl);
+   free(tbl->entry);
    free(tbl);
    debugLeave
 }

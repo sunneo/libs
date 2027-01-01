@@ -77,7 +77,7 @@ binnode_create ( const BST* bst,const BinNode* parent,const void* key,const void
       n->key = ( void* ) key;
    } else {
       n->key = malloc (bst->keysize );
-      memcpy ( n->key,data,bst->keysize );
+      memcpy ( n->key,key,bst->keysize );
    }
    __traceFunction ( "leave" );
    return n;
@@ -92,7 +92,7 @@ binnode_create_child ( BST* bst,BinNode* parent,unsigned int idx,const void* key
 
 static int
 defaultCompare ( const void* a,const void* b ) {
-   return - ( ( int ) a- ( int ) b );
+   return ( a > b ) - ( a < b );
 }
 
 static void (*BinNodeFreeTable[4])(void*)  = 
@@ -146,7 +146,7 @@ bst_search_node ( const BST* tree,const void* key ) {
          return n;
       }
       __traceFunction ( "[not hit/found] move to next" );
-      n = n->child[ (cmp>0) ];
+      n = n->child[ (cmp<0) ];
    }
    __traceFunction ( "[not found] leave" );
    return 0;
@@ -241,9 +241,9 @@ bst_insert ( BST* tree,const void* key,const void* value ) {
             __traceFunction ( "[data exists] leave" );
             return ; /* exist */
          }
-         n = n->child[ (cmp>0) ];
+         n = n->child[ (cmp<0) ];
       }
-      binnode_create_child ( tree,prev,(cmp>0),key,value );
+      binnode_create_child ( tree,prev,(cmp<0),key,value );
    }
    ++tree->size;
    __traceFunction ( "leave" );
@@ -320,20 +320,7 @@ binnode_replace(BinNode* n,BinNode* newnode){
 
  static BinNode*
 binnode_one_child ( const BinNode* n ) {
-   BinNode* ret = 0;
-   if(n->child[ 0 ]){
-	  ret = n->child[ 0 ];
-	  while(ret->child[ 1 ]){
-		 ret = ret->child [ 1 ];
-	  }
-   }
-   else{
-	  ret = n->child [ 1 ];
-	  while(ret->child[ 0 ]){
-		 ret = ret->child [ 0 ];
-	  }
-   }
-   return ret;
+   return n->child[ n->child[ 0 ] == 0 ];
 }
 
 void BINTreeCallConv

@@ -52,11 +52,6 @@ hashtbl_create(int size, unsigned int(*hashFunction)(const void*),int (*keyMatch
    return tbl;
 }
 
-__inline static int
-iabs(int i)
-{
-   return i<0?-i:i;
-}
 
 int 
 hashtbl_empty(const HashTable* hashtbl){
@@ -69,7 +64,7 @@ hashtbl_genkey(const HashTable* hashtbl,unsigned int* iptrKey,const void* key){
    if(hashtbl == NULL) {
       return 0;
    }
-   *iptrKey = (iabs( hashtbl->hash_function(key) ) %hashtbl->size);
+   *iptrKey = hashtbl->hash_function(key) % (unsigned int)hashtbl->size;
    return 1;
 }
 
@@ -81,7 +76,7 @@ hashtbl_put(HashTable* hashtbl,const void* key,const void* data){
    if(!hashtbl_genkey(hashtbl,&ikey,key)) return 0;
    list = ((List**)hashtbl->data)[ ikey ];
    if( list_empty(list) ){ /* push the first key to keyset */
-      list_push_back( hashtbl->keyset , (const void*)ikey );
+      list_push_back( hashtbl->keyset , (const void*)(size_t)ikey );
    }
 /*   if(list_find_first_node(list,&tmpData) != NULL )   return 0; */
    list_push_back(list,&tmpData);
@@ -116,12 +111,12 @@ hashtbl_get(HashTable* hashtbl,const void* key){
 #include <stdio.h>
 int
 hashtbl_remove(HashTable* hashtbl,const void* key){
-   int ikey;
+   unsigned int ikey;
    ListDataPair tmpData = { hashtbl,(void*)key,(void*)key };
    if( hashtbl_empty(hashtbl) || !hashtbl_genkey(hashtbl,&ikey,key) ) return 0;
    if(!list_erase(((List**)hashtbl->data)[ ikey ],&tmpData)) return 0;
    if( list_empty(((List**)hashtbl->data)[ ikey ]) ){
-      list_erase(hashtbl->keyset,(const void*)ikey);
+      list_erase(hashtbl->keyset,(const void*)(size_t)ikey);
    }
    --hashtbl->count;
    return 1;
@@ -145,7 +140,7 @@ hashtbl_count(const HashTable* hashtbl){
 
 int
 hashtbl_itemcount(const HashTable* hashtbl,const void* key){
-   int ikey;
+   unsigned int ikey;
    if(hashtbl_empty(hashtbl)) return 0;
    if(!hashtbl_genkey(hashtbl,&ikey,key) ) return 0;
    return list_size( ((List**)hashtbl->data)[ ikey ] );
@@ -159,6 +154,7 @@ hashtbl_delete(HashTable* hashtbl){
    for(i=0; i<hashtbl->size; ++i){
       list_delete(((List**)hashtbl->data)[ i ]);
    }
+   free(hashtbl->data);
    free(hashtbl);
 }
 
@@ -172,7 +168,7 @@ void
 hashtbl_get_keyset(const HashTable* hashtbl,void** dstKeySet,int bufsize){
    int keycnt;
    ListIter iter;
-   if( ( (size_t)hashtbl | (size_t)dstKeySet) == 0 ) return ;
+   if( !hashtbl || !dstKeySet ) return ;
    keycnt = list_size(hashtbl->keyset);
    if(keycnt > bufsize) keycnt = bufsize;
    iter = list_get_iter(hashtbl->keyset);

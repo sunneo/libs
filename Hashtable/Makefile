@@ -6,7 +6,7 @@ bindir := bin
 objds := $(objdir)/hashtabled.o
 objs := $(objdir)/hashtable.o 
 linkopt := 
-opt := -O3
+opt := -O3 -fPIC
 inc := -I"include" 
 flags := $(linkopt) $(opt) $(inc)
 

@@ -12,47 +12,27 @@ __inline static void   string_realloc ( String* str,unsigned newlen );
 
 __inline static void
 copy_mem ( void* dst,const void* src,unsigned size ) {
-   while ( size>=4 ) {
-      * ( unsigned* ) dst = * ( unsigned* ) src;
-      dst = ( void* ) ( ( char* ) dst + 4 );
-      src = ( const void* ) ( ( char* ) src + 4 );
-      size -= 4;
-   }
-   while ( size ) {
-      * ( unsigned char* ) dst = * ( unsigned char* ) src;
-      dst = ( void* ) ( ( char* ) dst + 1 );
-      src = ( const void* ) ( ( char* ) src + 1 );
-      size -= 1;
-   }
+   memcpy ( dst,src,size );
 }
 
 
 String* StringCall string_append_format ( String* dst,const char* fmt,... ) {
    char* tmpbuf;
-   int tmpsize = 4095;
-   int len = 0;
+   int len;
    va_list parg;
    va_start ( parg,fmt );
-   tmpbuf = ( char* ) malloc ( tmpsize );
+   len = vsnprintf ( NULL,0,fmt,parg );
+   va_end ( parg );
+   if ( len < 0 ) return dst;
+   tmpbuf = ( char* ) malloc ( len + 1 );
    if ( tmpbuf == 0 ) {
       perror ( "nomem" );
-      exit ( 0 );
+      exit ( 1 );
    }
-   while ( 1 ) {
-      len = vsnprintf ( tmpbuf,tmpsize,fmt,parg );
-      if ( -1 == len ) {
-         tmpsize = tmpsize * 2 + 1;
-         tmpbuf = ( char* ) realloc ( ( void* ) tmpbuf,tmpsize );
-         if ( tmpbuf == 0 ) {
-            perror ( "nomem" );
-            exit ( 0 );
-         }
-      } else {
-         break;
-      }
-   }
-   string_append_cstr ( dst,tmpbuf );
+   va_start ( parg,fmt );
+   vsnprintf ( tmpbuf,len + 1,fmt,parg );
    va_end ( parg );
+   string_append_cstr ( dst,tmpbuf );
    free ( tmpbuf );
    return dst;
 }
@@ -100,10 +80,7 @@ string_empty ( const String* str ) {
 
 char* StringCall
 string_buffer ( String* str ) {
-   if ( *string_end ( str ) != 0 ) {
-      string_append_char ( str,0 );
-      --str->length;
-   }
+   if ( !str->a ) string_realloc ( str,0 );
    return str->a;
 }
 
@@ -152,15 +129,17 @@ __inline static void
 string_realloc ( String* str,unsigned newlen ) {
    unsigned oldcap = str->capacity;
    str->length = newlen;
-   str->capacity = find_approxiate_length ( oldcap,str->length );
+   str->capacity = find_approxiate_length ( oldcap,str->length + 1 ); /* room for the terminator */
    str->a = ( char* ) realloc ( str->a,str->capacity );
+   str->a[ newlen ] = 0;
 }
 
 String* StringCall
 string_append ( String* dst,const String* src ) {
    unsigned end_off = dst->length;
-   string_realloc ( dst,dst->length  + src->length );
-   copy_mem ( dst->a + end_off,src->a,src->length );
+   unsigned len = src->length; /* src may be dst itself, whose length changes below */
+   string_realloc ( dst,dst->length  + len );
+   copy_mem ( dst->a + end_off,src->a,len );
    return dst;
 }
 
@@ -179,15 +158,16 @@ string_delete ( String* str ) {
 
 char*   StringCall
 string_findfirst ( const String* str,int idx_token,const char* token ) {
-    if (idx_token >= string_length(str) || idx_token < 0) return NULL;
-    return strstr (string_buffer(str) + idx_token, token);
+    if (idx_token < 0 || (unsigned)idx_token >= string_length(str)) return NULL;
+    return strstr (str->a + idx_token, token);
 }
 
 int     StringCall string_indexof_char(const String* str, int idx_token, char c){
-    return string_indexof_string(str, idx_token, &c);
+    char token[2] = { c, 0 };
+    return string_indexof_string(str, idx_token, token);
 }
 int     StringCall string_indexof_string(const String* str, int idx_token, const char* token){
     char* s = string_findfirst(str, idx_token, token);
     if (s == NULL) return -1;
-    return (int)((unsigned)s - (unsigned)str->a);
+    return (int)(s - str->a);
 }

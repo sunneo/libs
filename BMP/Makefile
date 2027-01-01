@@ -3,22 +3,25 @@
 
 CC   = gcc
 OBJ  = obj/bmp.o obj/main.o
-LINKOBJ  = obj/bmp.o lib/Queue/bin/Queue.a
+LINKOBJ  = obj/bmp.o lib/Queue/obj/queue.o
 INCS =  -I"/usr/include"  -I"include"  -I"lib/Queue/include"
-BIN  = bin/BMP.a
+BIN  = bin/libBMP.a
 CFLAGS = $(INCS)   -ansi -fexpensive-optimizations -O3
 RM = rm -f
 
 .PHONY: all all-before all-after clean clean-custom
 
-all:	all-before bin/BMP.a all-after
+all:	all-before $(BIN) all-after
 	
 
 clean: clean-custom
 	${RM} $(OBJ) $(BIN)
 
-$(BIN): $(OBJ)
-	ar r "bin/libBMP.a"  ${LINKOBJ}
+lib/Queue/obj/queue.o: lib/Queue/src/queue.c
+	$(MAKE) -C lib/Queue
+
+$(BIN): $(OBJ) lib/Queue/obj/queue.o
+	ar rcs $(BIN) ${LINKOBJ}
 
 obj/bmp.o: src/bmp.c
 	$(CC) -c src/bmp.c -o obj/bmp.o $(CFLAGS)

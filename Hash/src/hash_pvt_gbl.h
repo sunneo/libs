@@ -1,5 +1,6 @@
 #ifndef HASHTABLE_PRIVATE_GLOBAL_H_
 #  define HASHTABLE_PRIVATE_GLOBAL_H_
+#include <stddef.h>
 #include "list.h"
 /**
  * we may use string as key.
@@ -14,7 +15,7 @@
  */
 static unsigned int
 defaultHashFunction(const void* ptr){
-   return (unsigned int)ptr;
+   return (unsigned int)(size_t)ptr;
 }
 
 typedef struct ListDataPair{
@@ -27,7 +28,7 @@ typedef struct ListDataPair{
  * each data in chain of hash table is a data pair.
  */
 void*  listDataPair_new(HashTable* parent,void* key,const void* data);
-int  hashtbl_genkey(const HashTable* hashtbl,int* iptrKey,const void* key);
+int  hashtbl_genkey(const HashTable* hashtbl,unsigned int* iptrKey,const void* key);
 int listDataPair_equal(const void* a,const void* b);
 List*  hashtbl_find_list_with_key(const HashTable* hashtbl,const void* key);
 

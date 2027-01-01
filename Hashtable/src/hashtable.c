@@ -75,7 +75,7 @@ struct Hashtable* hashtbl_new(unsigned int (*hashfnc)(const void*),int (*keyEQL)
    ret = (struct Hashtable*)malloc(sizeof(struct Hashtable));
 
    ret->size = 0;
-   ret->entry = (void**)malloc( sizeof(void*) * get_hash_entry_size() );
+   ret->entry = (void**)calloc( get_hash_entry_size(), sizeof(void*) );
    ret->hashfnc = hashfnc?hashfnc:defaultHashFnc;
    ret->keyEQL = keyEQL?keyEQL:defaultKeyEQL;
 
@@ -214,9 +214,6 @@ static void hashtbl_clear_list(struct Hashtable* tbl,int idx){
 	  n = n->next;
 	  free(del);
    }
-   if(n == 0){
-	  return;
-   }
    tbl->entry[ idx ] = 0;
 }
 
@@ -242,6 +239,7 @@ void hashtbl_delete(struct Hashtable* tbl){
 	  return ;
    }
    hashtbl_clear(tbl);
+   free(tbl->entry);
    free(tbl);
    debugLeave
 }

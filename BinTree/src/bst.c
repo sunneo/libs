@@ -36,7 +36,7 @@ __inline static BinNode*    __fastcall bst_predecessor(const BinNode* n);
 __inline static unsigned int  __fastcall binnode_parent_idx(const BinNode* n);
 __inline static void        __fastcall function_ptr_to_node_or_data(FunctionPtr fn,int bNode,BinNode* node,void* closure);
          static void        __fastcall bst_bfs_dfs_foreach(BST* tree,FunctionPtr fn,int dfs,int bNode,void* closure);
-__inline static void                   binnode_free(void* n);
+static void                            binnode_free(void* n,void* tree);
 __inline static BinNode* __fastcall    bst_minmax_node_from_node(const BinNode* nodeRoot,int _max);
 static void* malloc_s(unsigned int size){
    void* ret = malloc(size);
@@ -65,7 +65,7 @@ binnode_create(const BST* bst,const BinNode* parent,const void* key,const void* 
       n->key = (void*)key;
    }
    else{
-      n->key = memcpy(malloc_s(bst->keysize),data,bst->keysize);
+      n->key = memcpy(malloc_s(bst->keysize),key,bst->keysize);
    }
    __traceFunction("leave");
    return n;
@@ -80,7 +80,7 @@ binnode_create_child(BST* bst,BinNode* parent,unsigned int idx,const void* key,c
 
 static int 
 defaultCompare(const void* a,const void* b){
-   return -(a-b);
+   return (a>b) - (a<b);
 }
 
 BST* BINTreeCallConv
@@ -121,7 +121,7 @@ bst_search_node(const BST* tree,const void* key){
 		 __traceFunction("[found] leave");
 		 return n;
 	  }
-      n = n->child[ cmp>0 ];
+      n = n->child[ cmp<0 ];
    }
    __traceFunction("[not found] leave");
    return 0;
@@ -172,11 +172,11 @@ __inline static BinNode* __fastcall
 bst_minmax_node_from_node(const BinNode* nodeRoot,int _max){
    BinNode* n,*prev;
    __traceFunction("enter");
-   if(tree->size == 0) {
+   if(!nodeRoot) {
 	  __traceFunction("[empty] leave");
 	  return 0;
    }
-   n = nodeRoot;
+   n = (BinNode*)nodeRoot;
    while(n){
       prev = n;
       n = n->child[ _max ];
@@ -231,9 +231,9 @@ bst_insert(BST* tree,const void* key,const void* value){
 			__traceFunction("[data exists] leave");
 			return ; /* exist */
 		 }
-         n = n->child[ cmp>0 ];
+         n = n->child[ cmp<0 ];
       }
-      binnode_create_child(tree,prev,cmp>0,key,value);
+      binnode_create_child(tree,prev,cmp<0,key,value);
    }
    ++tree->size;
    __traceFunction("leave");
@@ -257,10 +257,12 @@ binnode_parent_idx(const BinNode* n){
    return (n->parent->child[ 1 ] == n);
 }
 
-__inline static void
-binnode_free(void* n){
+/* only what the tree copied itself is its to free */
+static void
+binnode_free(void* n,void* tree){
    if(n){
-      free(((BinNode*)n)->data);
+      if(((BST*)tree)->elesize) free(((BinNode*)n)->data);
+      if(((BST*)tree)->keysize) free(((BinNode*)n)->key);
       free(n);
    }
 }
@@ -301,7 +303,7 @@ bst_erase(BST* tree,const void* key){
         else{
            n->parent->child[ binnode_parent_idx(n) ] = 0;
         }
-        binnode_free(n);
+        binnode_free(n,tree);
      break;
      
      case 1:
@@ -314,13 +316,15 @@ bst_erase(BST* tree,const void* key){
            n->parent->child[ binnode_parent_idx(n) ] = predecessor;
            predecessor->parent = n->parent;
         }
-        binnode_free(n);
+        binnode_free(n,tree);
      break;
      
      case 2:
         predecessor = bst_predecessor(n);
-        free(n->data);
+        if(tree->elesize) free(n->data);
+        if(tree->keysize) free(n->key);
         n->data = predecessor->data;
+        n->key = predecessor->key;
         predecessor->parent->child[ binnode_parent_idx(predecessor) ] = predecessor->child[ 0 ];
         if(predecessor->child[ 0 ]) {
 		   predecessor->child[ 0 ]->parent = predecessor->parent;
@@ -359,9 +363,8 @@ void BINTreeCallConv
 bst_clear(BST* tree){
    __traceFunction("enter");
    
-   if(tree->elesize){
-      bst_bfs_dfs_foreach(tree,binnode_free,0,1,NULL);  
-   }
+   bst_bfs_dfs_foreach(tree,binnode_free,0,1,tree);
+   tree->root = 0;
    tree->size = 0;
    __traceFunction("leave");
 }
@@ -428,9 +431,7 @@ bst_dfs_foreach_helper(BST* tree,FunctionPtr fn,int bNode,void* closure){
             n[ back++ ] = cur->left;
          }
       }
-      else {
-		 free( cur );
-	  }
+      free( cur );
    }
    free(n);
    __traceFunction("leave");
@@ -557,6 +558,7 @@ bst_postorder(BST* tree,FunctionPtr fn,void* closure){
    }
    s = (DupBinNode**)malloc_s(sizeof(DupBinNode*) * tree->size);
    s[ back++ ] = dup_node(tree->root);
+   cur = s[ 0 ];
    while(back){
       cur = s[ back-1 ];
       dupbinnode_dupchild(cur);
@@ -583,6 +585,7 @@ bst_postorder(BST* tree,FunctionPtr fn,void* closure){
          --back;
       }
    }
+   free(s[ 0 ]);
    free(s);
    __traceFunction("leave");
 }

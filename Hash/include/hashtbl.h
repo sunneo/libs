@@ -19,12 +19,12 @@ typedef struct {
    void* data;
    int size;
    int count;
-   int (*hash_function)(const void* data);
+   unsigned int (*hash_function)(const void* data);
    int (*equal_function)(const void* key1,const void* key2);
    void* keyset;
 }HashTable;
 
-EXTERN HashTable* hashtbl_create(int size, int(*hashFunction)(const void*),int (*keyMatchFunction)(const void* k1,const void* k2) );
+EXTERN HashTable* hashtbl_create(int size, unsigned int(*hashFunction)(const void*),int (*keyMatchFunction)(const void* k1,const void* k2) );
 
 EXTERN int        hashtbl_put(HashTable* hashtbl,const void* key,const void* data);
 EXTERN void*      hashtbl_get(HashTable* hashtbl,const void* key);

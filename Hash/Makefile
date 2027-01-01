@@ -2,10 +2,10 @@
 # Makefile created by Dev-C++ 4.9.9.2
 
 CC   = gcc
-OBJ  = obj/main.o obj/hashtbl.o obj/hashkey_iter.o
-LINKOBJ  = obj/hashtbl.o obj/hashkey_iter.o
-LIBS =   -L"/usr/lib" -L"lib" lib/List/bin/List.a  -s 
-INCS =  -I"/usr/include"  -I"include" -I"lib/List/include"
+OBJ  = obj/main.o obj/hashtbl.o obj/hashkey_iter.o obj/list.o obj/listiter.o
+LINKOBJ  = obj/hashtbl.o obj/hashkey_iter.o obj/list.o obj/listiter.o
+LIBS =   -L"/usr/lib" -L"lib" -s 
+INCS =  -I"include" -I"../List/include"
 BIN  = bin/HashTable.a
 DEMO	=	bin/HashTableDemo
 CFLAGS = $(INCS)  -O3 -funroll-all-loops
@@ -22,9 +22,13 @@ clean:
 remake:
 	@make clean
 	@make all
-lib/List/bin/List.a: include lib/List/Makefile
+obj/list.o: ../List/src/list.c
+	$(CC) -c ../List/src/list.c -o obj/list.o $(CFLAGS)
 
-bin/HashTableDemo:	${OBJ} ${BIN} lib/List/bin/List.a
+obj/listiter.o: ../List/src/listiter.c
+	$(CC) -c ../List/src/listiter.c -o obj/listiter.o $(CFLAGS)
+
+bin/HashTableDemo:	${OBJ} ${BIN}
 	${CC} -o ${DEMO} ${OBJ} ${LIBS} ${BIN}
 
 $(BIN): $(LINKOBJ)

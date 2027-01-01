@@ -78,7 +78,7 @@ static int get_hash_entry_size() {
 }
 
 static int defaultHashFnc ( const void* p ) {
-   return ( ( int ) p ) % get_hash_entry_size();
+   return ( int ) ( ( unsigned long ) p % get_hash_entry_size() );
 }
 
 static int defaultKeyEQL ( const void* a,const void* b ) {
@@ -186,7 +186,7 @@ void hashmap_put ( struct HashMap* map,const void* key,const void* value ) {
    BST* bst = 0;
    debugEnter
    hash = map->hashfnc ( key );
-   idx = hash % get_hash_entry_size();
+   idx = ( unsigned ) hash % get_hash_entry_size();
    if ( map->entry[ idx ] == 0 ) {
       map->entry[ idx ] = bst_create ( 0,0,0 );
       bst = (BST*)map->entry[ idx ];
@@ -228,7 +228,7 @@ void* hashmap_get ( const struct HashMap* map,const void* key ) {
    int hash = 0;
    debugEnter
    hash =  map->hashfnc ( key ) ;
-   idx = hash % get_hash_entry_size();
+   idx = ( unsigned ) hash % get_hash_entry_size();
    result = __hashmap_get_internel ( map,&ret,&bst,key,idx,hash );
    if ( result != HASHGET_FOUND ) {
       debugLeave
@@ -271,7 +271,7 @@ void* hashmap_remove ( struct HashMap* map,const void* key ) {
       return 0;
    }
    hash = (*map->hashfnc) ( key );
-   idx = hash % get_hash_entry_size();
+   idx = ( unsigned ) hash % get_hash_entry_size();
    result = __hashmap_get_internel ( map,&node,&bst,key,idx,hash );
    __debug ( fprintf ( stderr,"get result\n" ) );
    if ( result != HASHGET_FOUND ) {
@@ -287,8 +287,8 @@ void* hashmap_remove ( struct HashMap* map,const void* key ) {
       if ( node->next == 0 ) {
          __debug ( fprintf ( stderr,"node is the only head" ) );
          /* it is the only node in the tree */
-         bst_erase ( bst, ( const void* ) hash );
-         //free ( node );
+         bst_erase ( bst, ( const void* ) ( long ) hash );
+         free ( node );
       } else {
          __debug ( fprintf ( stderr,"node is not the only head" ) );
          HashNode* todel = node->next;
@@ -320,9 +320,14 @@ int hashmap_contains_key ( const struct HashMap* map,const void* key ) {
       debugLeave
       return 0;
    }
-   ret = ( hashmap_get ( map,key ) != 0 );
+   {
+      HashNode* node = 0;
+      BST* bst = 0;
+      int hash = map->hashfnc ( key );
+      ret = __hashmap_get_internel ( map,&node,&bst,key,( unsigned ) hash % get_hash_entry_size(),hash ) == HASHGET_FOUND;
+   }
    debugLeave
-   return 0;
+   return ret;
 }
 
 static void hashnode_clear_foreach ( HashNode* n ) {
@@ -384,6 +389,7 @@ void hashmap_delete ( struct HashMap* map ) {
       return ;
    }
    __hashmap_clear ( map,1 );
+   free ( map->entry );
    free ( map );
    debugLeave
 }

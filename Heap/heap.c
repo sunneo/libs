@@ -1,4 +1,8 @@
 #include <stdlib.h>
+#include <string.h>
+#ifndef __stdcall
+#  define __stdcall
+#endif
 
 #define _REG register
 #ifndef __fastcall
@@ -31,9 +35,9 @@
  */
 
 typedef int (__stdcall *HeapCompare)(const void*,const void*);
-____fastcall void heap_push( void* array, int bkidx, int elesiz,const void* data,HeapCompare compare);
-____fastcall void heap_pop( void* array, int bkidx, int elesiz,HeapCompare compare);
-____fastcall void heap_sort( void* array, int cnt, int elesiz,HeapCompare compare);
+__fastcall void heap_push( void* array, int bkidx, int elesiz,const void* data,HeapCompare compare);
+__fastcall void heap_pop( void* array, int bkidx, int elesiz,HeapCompare compare);
+__fastcall void heap_sort( void* array, int cnt, int elesiz,HeapCompare compare);
 
 
 
@@ -42,31 +46,15 @@ static __inline void __fastcall
 swap_s(_REG unsigned char* a,_REG unsigned char* b,_REG int length)
 {
    unsigned char t;
-   unsigned long tl;
    if(a==b) return;
-   while(length>=4)
-   {
-      tl = *(unsigned long*)a;
-      *(unsigned long*)a = *(unsigned long*)b;
-      *(unsigned long*)b = tl;
-      a+=4;
-      b+=4;
-      length -=4;
-   }
-   while(length--) *a++ = *b++;
+   while(length--) { t = *a; *a++ = *b; *b++ = t; }
 }
 
 static __inline void __fastcall 
 copy_data(_REG unsigned char *a,_REG const unsigned char *b,int siz)
 {
    if(a == b) return;
-   while(siz>=4){
-      *(unsigned long*)a = *(unsigned long*)b;
-      siz-=4;
-      a+=4;
-      b+=4;
-   }
-   while(siz--) *a++ = *b++;
+   memcpy(a,b,siz);
 }
 
 static __inline int __fastcall 
@@ -178,6 +166,3 @@ void heap_pop( void* array, int backidx, int elesiz,HeapCompare compare)
    }
 }
 #undef PTR2IDX
-
-
-#endif

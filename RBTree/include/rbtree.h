@@ -1,7 +1,11 @@
 #ifndef RBTREE_H_
 #   define RBTREE_H_
 #   ifndef RBTCONV
-#      define RBTCONV __fastcall
+#      ifdef _MSC_VER
+#         define RBTCONV __fastcall
+#      else
+#         define RBTCONV __attribute__((__fastcall__))
+#      endif
 #   endif
 #   ifdef DLLLIB
 #      ifdef BUILD_DLL

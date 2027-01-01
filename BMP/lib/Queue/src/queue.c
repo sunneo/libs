@@ -1,5 +1,6 @@
 #include "queue.h"
 #include <stdlib.h>
+#include <string.h>
 
 __inline static void* QueueCall queue_array_at(const Queue* queue,unsigned long idx);
 __inline static void  QueueCall queue_realloc(Queue* queue);
@@ -22,18 +23,7 @@ FptrTbl ftbl[2] = {
 
 __inline static void QueueCall
 copy_mem(void* dst,const void* src,unsigned long size){
-   while(size>=4){
-      *(unsigned long*)dst = *(ulong*)src;
-      dst = (void*)((char*)dst + 4);
-      src = (const void*)((char*)src + 4);
-      size -= 4;
-   }
-   while(size){
-      *(unsigned char*)dst = *(unsigned char*)src;
-      dst = (void*)((char*)dst + 1);
-      src = (const void*)((char*)src + 1);
-      size -= 1;
-   }
+   memcpy(dst,src,size);
 }
 
 
@@ -51,6 +41,7 @@ queue_realloc(Queue* queue){
 Queue* QueueCall 
 queue_create(ulong elesize){
    Queue* queue = (Queue*)malloc(sizeof(Queue));
+   queue->a = 0;
    queue->size = 0;
    queue->front = 0;
    queue->back = 0;
@@ -93,6 +84,7 @@ queue_push_ptr(Queue* queue,const void* data){
 
 void* QueueCall
 queue_front(const Queue* queue){
+   if(queue->front == queue->back) return 0;
    return ((FptrTbl*)queue->vtbl)->fn_front(queue);
 }
 

@@ -1,5 +1,6 @@
 #include "stack.h"
 #include <stdlib.h>
+#include <string.h>
 #include <stdio.h>
 #ifdef DEBUG
 #  define __traceFunction(X) fprintf(stderr,"%s:%s[line:%-5d]:%s\n",__FILE__,__FUNCTION__,__LINE__,X)
@@ -35,18 +36,7 @@ FptrTbl stk_vtbl[2] = {
 
 __inline static void __fastcall
 copy_mem(void* dst,const void* src,long size){
-   while(size>=4){
-      *(long*)dst = *(long*)src;
-      dst = (void*)((char*)dst + 4);
-      src = (const void*)((char*)src + 4);
-      size -= 4;
-   }
-   while(size){
-      *(unsigned char*)dst = *(unsigned char*)src;
-      dst = (void*)((char*)dst + 1);
-      src = (const void*)((char*)src + 1);
-      size -= 1;
-   }
+   memcpy(dst,src,size);
 }
 
 __inline static void* __fastcall
@@ -97,6 +87,7 @@ stack_push(Stack* stack,const void* data){
 
 void* StackCall
 stack_top(const Stack* stack){
+   if(stack == 0 || stack->back == 0) return 0;
    return ((FptrTbl*)stack->vtbl)->fn_top(stack);
 }
 
@@ -130,6 +121,7 @@ stack_clear(Stack* stack){
    stack->back = 0;
    stack->size = 0;
    free(stack->a);
+   stack->a = 0;
    stack->a = 0;
 }
 

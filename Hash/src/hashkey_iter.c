@@ -38,9 +38,10 @@ hashtbl_getiter(const HashTable* hashtbl){
    ret = (HashIterStruct*)malloc(sizeof(HashIterStruct));
    ret->listIter = list_get_iter(hashtbl->keyset); /* a keyset is a linkedlist */
    ret->hashtbl = (HashTable*)hashtbl;
+   ret->listItemIter = 0;
    if( list_iter_hasNext(ret->listIter) ){
-	  int idx = ((List**)hashtbl->data)[(int)list_iter_next(ret->listIter)];
-      ret->listItemIter=list_get_iter( idx );
+      size_t idx = (size_t)list_iter_next(ret->listIter);
+      ret->listItemIter=list_get_iter( ((List**)hashtbl->data)[ idx ] );
    }
    return ret;
 }
@@ -61,9 +62,14 @@ hashtbl_iter_next(HashIter iter){
    if(!hashtbl_iter_hasNext(iter)) return hashtbl_keyiter_data(((HashIterStruct*)iter)->listItemIter);
    if(!list_iter_hasNext(((HashIterStruct*)iter)->listItemIter) ){
       list_iter_delete(((HashIterStruct*)iter)->listItemIter);
-      ((HashIterStruct*)iter)->listItemIter = list_get_iter( ((List**)((HashIterStruct*)iter)->hashtbl->data)[ (unsigned int)list_iter_next(((HashIterStruct*)iter)->listIter) ]);
+      ((HashIterStruct*)iter)->listItemIter = list_get_iter( ((List**)((HashIterStruct*)iter)->hashtbl->data)[ (size_t)list_iter_next(((HashIterStruct*)iter)->listIter) ]);
    }
    return hashtbl_keyiter_next(((HashIterStruct*)iter)->listItemIter);
+}
+
+void*
+hashtbl_iter_data(const HashIter iter){
+   return iter ? hashtbl_keyiter_data(((HashIterStruct*)iter)->listItemIter) : 0;
 }
 
 void
